@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>AI 가계부</title>
+  <!-- 홈 화면 앱 설정 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="가계부">
+  <meta name="theme-color" content="#f4f5f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d0e13" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <style>
+    :root {
+      --bg: #f4f5f9;
+      --surface: #ffffff;
+      --surface-2: #f7f8fb;
+      --border: #e8eaf0;
+      --text: #14161f;
+      --text-2: #5b6070;
+      --text-3: #9aa0ae;
+      --primary: #5b5bf6;
+      --primary-2: #7c6cff;
+      --primary-soft: #eeeeff;
+      --expense: #f0445a;
+      --income: #1f9d6b;
+      --balance: #3b6cf6;
+      --radius: 20px;
+      --radius-sm: 12px;
+      --shadow: 0 1px 2px rgba(20, 22, 31, .04), 0 8px 24px rgba(20, 22, 31, .06);
+      --shadow-lg: 0 20px 60px rgba(20, 22, 31, .18);
+      --ease: cubic-bezier(.2, .8, .2, 1);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d0e13;
+        --surface: #16181f;
+        --surface-2: #1d2029;
+        --border: #262a35;
+        --text: #f1f2f6;
+        --text-2: #a7acba;
+        --text-3: #6b7182;
+        --primary-soft: #23234a;
+        --expense: #ff6b7d;
+        --income: #3ccf91;
+        --balance: #6d93ff;
+        --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+        --shadow-lg: 0 20px 60px rgba(0, 0, 0, .5);
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { background: var(--bg); }
+    body {
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.5;
+      letter-spacing: -0.01em;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+    button { cursor: pointer; border: 0; background: none; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* ---------- Layout ---------- */
+    .app {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+      display: grid;
+      gap: 16px;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 900px) {
+      .app {
+        grid-template-columns: 400px 1fr;
+        align-items: start;
+        padding: 32px 24px 64px;
+        gap: 20px;
+      }
+      .col-left { position: sticky; top: 24px; }
+    }
+    .col { display: grid; gap: 16px; min-width: 0; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+
+    /* ---------- Header ---------- */
+    .brand { display: flex; align-items: center; gap: 10px; padding: 4px 4px 0; }
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 11px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      display: grid; place-items: center; color: #fff; font-size: 18px;
+      box-shadow: 0 6px 16px rgba(91, 91, 246, .35);
+    }
+    .brand h1 { font-size: 19px; font-weight: 750; letter-spacing: -0.03em; }
+    .brand p { font-size: 12.5px; color: var(--text-3); margin-top: -2px; }
+
+    /* ---------- Input ---------- */
+    .input-card { padding: 16px; }
+    .input-wrap {
+      display: flex; gap: 8px; align-items: center;
+      background: var(--surface-2);
+      border: 1.5px solid transparent;
+      border-radius: 16px;
+      padding: 6px 6px 6px 16px;
+      transition: border-color .2s, background .2s;
+    }
+    .input-wrap:focus-within { border-color: var(--primary); background: var(--surface); }
+    .input-wrap input {
+      flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+      font-size: 16px; padding: 10px 0;
+    }
+    .input-wrap input::placeholder { color: var(--text-3); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 44px; padding: 0 18px; border-radius: 12px;
+      font-weight: 650; font-size: 15px; white-space: nowrap;
+      transition: transform .15s var(--ease), opacity .2s, background .2s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .5; pointer-events: none; }
+    .btn-primary { background: linear-gradient(135deg, var(--primary), var(--primary-2)); color: #fff; box-shadow: 0 6px 16px rgba(91, 91, 246, .3); }
+    .btn-ghost { background: var(--surface-2); color: var(--text-2); }
+    .btn-danger { background: color-mix(in srgb, var(--expense) 12%, transparent); color: var(--expense); }
+    .btn-block { width: 100%; }
+
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+    .chip {
+      font-size: 12.5px; color: var(--text-2);
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 999px; padding: 5px 11px;
+      transition: background .2s, color .2s;
+    }
+    .chip:hover { background: var(--primary-soft); color: var(--primary); }
+
+    .spinner {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- Preview ---------- */
+    .preview { display: none; margin-top: 14px; animation: rise .35s var(--ease); }
+    .preview.show { display: block; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .preview-head {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px; border-radius: 16px;
+      background: var(--primary-soft);
+      margin-bottom: 14px;
+    }
+    .preview-emoji {
+      width: 44px; height: 44px; border-radius: 14px; background: var(--surface);
+      display: grid; place-items: center; font-size: 22px; flex-shrink: 0;
+    }
+    .preview-main { flex: 1; min-width: 0; }
+    .preview-main .t { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .preview-main .s { font-size: 12.5px; color: var(--text-2); }
+    .preview-amt { font-weight: 750; font-size: 18px; }
+    .ai-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px; font-weight: 650; color: var(--primary);
+      margin-bottom: 8px;
+    }
+
+    /* ---------- Form ---------- */
+    .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field { display: grid; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--text-3); padding-left: 2px; }
+    .field input, .field select {
+      width: 100%; height: 44px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); background: var(--surface-2);
+      padding: 0 12px; outline: 0; font-size: 15px;
+      transition: border-color .2s, background .2s;
+      -webkit-appearance: none; appearance: none;
+    }
+    .field select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aa0ae' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px;
+    }
+    .field input:focus, .field select:focus { border-color: var(--primary); background: var(--surface); }
+    .seg {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 3px; height: 44px;
+    }
+    .seg button { border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--text-3); transition: all .2s; }
+    .seg button.on[data-v="지출"] { background: var(--surface); color: var(--expense); box-shadow: var(--shadow); }
+    .seg button.on[data-v="수입"] { background: var(--surface); color: var(--income); box-shadow: var(--shadow); }
+    .form-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 14px; }
+
+    /* ---------- Month nav ---------- */
+    .month-nav { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px; }
+    .month-nav h2 { font-size: 22px; font-weight: 750; letter-spacing: -0.03em; }
+    .icon-btn {
+      width: 40px; height: 40px; border-radius: 12px;
+      display: grid; place-items: center;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text-2);
+      transition: transform .15s var(--ease), background .2s;
+    }
+    .icon-btn:active { transform: scale(.92); }
+    .icon-btn:hover { background: var(--surface-2); }
+    .today-btn { font-size: 12px; font-weight: 600; color: var(--primary); margin-left: 8px; padding: 4px 8px; border-radius: 8px; background: var(--primary-soft); }
+
+    /* ---------- Summary ---------- */
+    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .stat {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 16px; box-shadow: var(--shadow);
+      min-width: 0; position: relative; overflow: hidden;
+    }
+    .stat::before {
+      content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--c);
+    }
+    .stat .lbl { font-size: 12.5px; color: var(--text-2); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .stat .lbl i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+    .stat .val { font-size: 20px; font-weight: 750; margin-top: 6px; letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stat .val small { font-size: 13px; font-weight: 600; margin-left: 1px; color: var(--text-2); }
+    .stat.expense { --c: var(--expense); }
+    .stat.income { --c: var(--income); }
+    .stat.balance { --c: var(--balance); }
+    .stat.expense .val { color: var(--expense); }
+    .stat.income .val { color: var(--income); }
+    @media (max-width: 520px) {
+      .summary { gap: 8px; }
+      .stat { padding: 13px 12px; border-radius: 16px; }
+      .stat .val { font-size: 16px; }
+      .stat .val small { font-size: 11px; }
+      .stat .lbl { font-size: 11.5px; }
+    }
+
+    /* ---------- Chart ---------- */
+    .section-title { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; }
+    .section-title h3 { font-size: 16px; font-weight: 700; }
+    .section-title span { font-size: 12.5px; color: var(--text-3); }
+    .chart-wrap { display: grid; grid-template-columns: 150px 1fr; gap: 20px; align-items: center; }
+    @media (max-width: 520px) { .chart-wrap { grid-template-columns: 120px 1fr; gap: 14px; } }
+    .donut { position: relative; aspect-ratio: 1; }
+    .donut svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .donut circle { transition: stroke-dasharray .6s var(--ease), stroke-dashoffset .6s var(--ease); }
+    .donut-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+    .donut-center .k { font-size: 11px; color: var(--text-3); font-weight: 600; }
+    .donut-center .v { font-size: 15px; font-weight: 750; letter-spacing: -0.03em; }
+    .legend { display: grid; gap: 9px; min-width: 0; }
+    .legend-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 13.5px; }
+    .legend-row .dot { width: 9px; height: 9px; border-radius: 3px; }
+    .legend-row .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+    .legend-row .pct { font-weight: 650; }
+    .legend-row .bar { grid-column: 2 / -1; height: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; margin-top: -4px; }
+    .legend-row .bar i { display: block; height: 100%; border-radius: 4px; transition: width .6s var(--ease); }
+
+    /* ---------- List ---------- */
+    .day { margin-bottom: 6px; }
+    .day + .day { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 8px; }
+    .day-head { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 6px; }
+    .day-head .d { font-size: 13.5px; font-weight: 700; color: var(--text-2); }
+    .day-head .d.sun { color: var(--expense); }
+    .day-head .d.sat { color: var(--balance); }
+    .day-head .sum { font-size: 13.5px; font-weight: 700; }
+    .plus { color: var(--income); }
+    .minus { color: var(--text); }
+    .item {
+      width: 100%; text-align: left;
+      display: grid; grid-template-columns: 42px 1fr auto; gap: 12px; align-items: center;
+      padding: 10px 6px; border-radius: 14px;
+      transition: background .15s;
+    }
+    .item:hover { background: var(--surface-2); }
+    .item:active { background: var(--primary-soft); }
+    .item .ic {
+      width: 42px; height: 42px; border-radius: 13px;
+      display: grid; place-items: center; font-size: 20px;
+      background: color-mix(in srgb, var(--c) 14%, transparent);
+    }
+    .item .mid { min-width: 0; }
+    .item .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .item .s { font-size: 12.5px; color: var(--text-3); display: flex; gap: 6px; }
+    .item .s b { font-weight: 500; color: var(--text-2); }
+    .item .amt { font-weight: 700; text-align: right; white-space: nowrap; }
+    .item .amt.in { color: var(--income); }
+
+    .empty { text-align: center; padding: 48px 12px; color: var(--text-3); }
+    .empty .e { font-size: 40px; margin-bottom: 8px; }
+    .empty p { font-size: 14px; }
+
+    .skeleton { height: 58px; border-radius: 14px; margin: 6px 0; background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    /* ---------- Sheet (modal) ---------- */
+    .overlay {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(10, 12, 20, .45);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+      opacity: 0; pointer-events: none; transition: opacity .25s;
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    .overlay.show { opacity: 1; pointer-events: auto; }
+    .sheet {
+      width: 100%; max-width: 480px;
+      background: var(--surface);
+      border-radius: 24px 24px 0 0;
+      padding: 10px 20px calc(20px + env(safe-area-inset-bottom));
+      box-shadow: var(--shadow-lg);
+      transform: translateY(100%); transition: transform .35s var(--ease);
+      max-height: 92vh; overflow-y: auto;
+    }
+    .overlay.show .sheet { transform: none; }
+    .sheet-grip { width: 38px; height: 5px; border-radius: 4px; background: var(--border); margin: 0 auto 14px; }
+    .sheet h3 { font-size: 18px; font-weight: 750; margin-bottom: 4px; }
+    .sheet .raw { font-size: 12.5px; color: var(--text-3); margin-bottom: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sheet-actions { display: grid; grid-template-columns: auto 1fr 2fr; gap: 8px; margin-top: 18px; }
+    @media (min-width: 600px) {
+      .overlay { align-items: center; }
+      .sheet { border-radius: 24px; transform: translateY(20px) scale(.98); opacity: 0; transition: transform .3s var(--ease), opacity .25s; }
+      .overlay.show .sheet { opacity: 1; }
+      .sheet-grip { display: none; }
+      .sheet { padding-top: 24px; }
+    }
+
+    /* ---------- Lock screen ---------- */
+    .lock {
+      position: fixed; inset: 0; z-index: 80;
+      background: var(--bg);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+    }
+    .lock.show { display: flex; animation: rise .3s var(--ease); }
+    .lock .brand-logo { width: 56px; height: 56px; border-radius: 18px; font-size: 26px; margin-bottom: 18px; }
+    .lock h2 { font-size: 20px; font-weight: 750; letter-spacing: -0.03em; }
+    .lock .msg { font-size: 13.5px; color: var(--text-3); margin-top: 6px; min-height: 20px; text-align: center; }
+    .lock .msg.err { color: var(--expense); }
+    .dots { display: flex; gap: 12px; margin: 26px 0 34px; height: 14px; }
+    .dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); transition: all .15s; }
+    .dots i.on { background: var(--primary); border-color: var(--primary); transform: scale(1.05); }
+    .dots.shake { animation: shake .4s; }
+    @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+    .keypad { display: grid; grid-template-columns: repeat(3, 76px); gap: 14px 22px; }
+    .key {
+      width: 76px; height: 76px; border-radius: 50%;
+      font-size: 28px; font-weight: 500;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+      transition: transform .1s, background .15s;
+      display: grid; place-items: center;
+    }
+    .key:active { transform: scale(.92); background: var(--primary-soft); }
+    .key.fn { background: transparent; border: 0; box-shadow: none; font-size: 15px; font-weight: 650; color: var(--text-2); }
+    .key.ok { color: var(--primary); }
+    .key:disabled { opacity: .35; }
+    @media (max-height: 640px) { .key { width: 64px; height: 64px; font-size: 24px; } .keypad { grid-template-columns: repeat(3, 64px); gap: 10px 20px; } .dots { margin: 18px 0 24px; } }
+    .lock-btn { margin-left: auto; }
+
+    /* ---------- Toast ---------- */
+    .toast {
+      position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 100;
+      transform: translate(-50%, 20px); opacity: 0;
+      background: #14161f; color: #fff;
+      padding: 12px 18px; border-radius: 14px; font-size: 14px; font-weight: 550;
+      box-shadow: var(--shadow-lg); transition: all .3s var(--ease);
+      max-width: calc(100% - 32px); pointer-events: none;
+    }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+    .toast.err { background: var(--expense); }
+    @media (prefers-color-scheme: dark) { .toast { background: #f1f2f6; color: #14161f; } .toast.err { color: #fff; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <!-- ===== 좌측: 입력 ===== -->
+    <section class="col col-left">
+      <header class="brand">
+        <div class="brand-logo">✦</div>
+        <div>
+          <h1>AI 가계부</h1>
+          <p>말하듯 적으면 알아서 정리해요</p>
+        </div>
+        <button class="icon-btn lock-btn" id="lockBtn" aria-label="잠금">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        </button>
+      </header>
+
+      <div class="card input-card">
+        <form class="input-wrap" id="askForm" autocomplete="off">
+          <input id="askInput" type="text" placeholder="예: 어제 택시 12,000원" enterkeyhint="send">
+          <button class="btn btn-primary" id="askBtn" type="submit">기록</button>
+        </form>
+        <div class="chips" id="chips">
+          <button class="chip" type="button">점심 김치찌개 9000원 카드</button>
+          <button class="chip" type="button">어제 택시 12,000원</button>
+          <button class="chip" type="button">이번달 월급 320만원 들어옴</button>
+        </div>
+
+        <div class="preview" id="preview">
+          <div class="ai-badge">✦ Gemini 분석 결과 · 확인 후 저장하세요</div>
+          <div class="preview-head">
+            <div class="preview-emoji" id="pvEmoji">📦</div>
+            <div class="preview-main">
+              <div class="t" id="pvTitle">-</div>
+              <div class="s" id="pvSub">-</div>
+            </div>
+            <div class="preview-amt num" id="pvAmt">0원</div>
+          </div>
+          <div class="form" id="pvForm"></div>
+          <div class="form-actions">
+            <button class="btn btn-ghost" id="pvCancel" type="button">취소</button>
+            <button class="btn btn-primary" id="pvSave" type="button">저장</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 우측: 월 요약 + 리스트 ===== -->
+    <section class="col">
+      <div class="month-nav">
+        <button class="icon-btn" id="prevM" aria-label="이전 달">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div style="display:flex;align-items:center">
+          <h2 id="monthLabel">-</h2>
+          <button class="today-btn" id="todayBtn" hidden>이번 달</button>
+        </div>
+        <button class="icon-btn" id="nextM" aria-label="다음 달">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+
+      <div class="summary">
+        <div class="stat expense"><div class="lbl"><i></i>총지출</div><div class="val num" id="sExp">0<small>원</small></div></div>
+        <div class="stat income"><div class="lbl"><i></i>총수입</div><div class="val num" id="sInc">0<small>원</small></div></div>
+        <div class="stat balance"><div class="lbl"><i></i>잔액</div><div class="val num" id="sBal">0<small>원</small></div></div>
+      </div>
+
+      <div class="card" id="chartCard">
+        <div class="section-title"><h3>카테고리별 지출</h3><span id="chartSub"></span></div>
+        <div class="chart-wrap">
+          <div class="donut">
+            <svg viewBox="0 0 42 42" id="donutSvg"></svg>
+            <div class="donut-center"><div class="k">지출</div><div class="v num" id="donutTotal">0</div></div>
+          </div>
+          <div class="legend" id="legend"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><h3>일별 기록</h3><span id="listCount"></span></div>
+        <div id="list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== 수정/삭제 시트 ===== -->
+  <div class="overlay" id="overlay">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-grip"></div>
+      <h3>기록 수정</h3>
+      <div class="raw" id="edRaw"></div>
+      <div class="form" id="edForm"></div>
+      <div class="sheet-actions">
+        <button class="btn btn-danger" id="edDelete" type="button">삭제</button>
+        <button class="btn btn-ghost" id="edCancel" type="button">닫기</button>
+        <button class="btn btn-primary" id="edSave" type="button">수정 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== PIN 잠금 화면 ===== -->
+  <div class="lock" id="lock">
+    <div class="brand-logo">✦</div>
+    <h2>PIN을 입력하세요</h2>
+    <div class="msg" id="lockMsg">AI 가계부를 열려면 PIN이 필요해요</div>
+    <div class="dots" id="dots"></div>
+    <div class="keypad" id="keypad">
+      <button class="key" data-k="1">1</button><button class="key" data-k="2">2</button><button class="key" data-k="3">3</button>
+      <button class="key" data-k="4">4</button><button class="key" data-k="5">5</button><button class="key" data-k="6">6</button>
+      <button class="key" data-k="7">7</button><button class="key" data-k="8">8</button><button class="key" data-k="9">9</button>
+      <button class="key fn" data-k="del">지우기</button><button class="key" data-k="0">0</button><button class="key fn ok" data-k="ok">확인</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /* ============================================================
+     * 상수
+     * ============================================================ */
+    const CAT_META = {
+      '식비':       { e: '🍚', c: '#ff8a3d' },
+      '카페/간식':  { e: '☕', c: '#b07a52' },
+      '교통':       { e: '🚕', c: '#f5b800' },
+      '쇼핑':       { e: '🛍️', c: '#ec4899' },
+      '생활':       { e: '🧺', c: '#14b8a6' },
+      '주거/통신':  { e: '🏠', c: '#6366f1' },
+      '의료/건강':  { e: '💊', c: '#ef4444' },
+      '문화/여가':  { e: '🎬', c: '#a855f7' },
+      '교육':       { e: '📚', c: '#0ea5e9' },
+      '경조사/선물':{ e: '🎁', c: '#f43f5e' },
+      '기타':       { e: '📦', c: '#94a3b8' },
+      '급여':       { e: '💰', c: '#1f9d6b' },
+      '용돈':       { e: '💵', c: '#22c55e' },
+      '부수입':     { e: '💼', c: '#10b981' },
+      '금융수입':   { e: '📈', c: '#059669' },
+      '기타수입':   { e: '✨', c: '#34d399' },
+    };
+    const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+
+    let CONFIG = {
+      categories: {
+        '지출': ['식비', '카페/간식', '교통', '쇼핑', '생활', '주거/통신', '의료/건강', '문화/여가', '교육', '경조사/선물', '기타'],
+        '수입': ['급여', '용돈', '부수입', '금융수입', '기타수입'],
+      },
+      payments: ['카드', '현금', '계좌이체', '간편결제', '기타'],
+      today: ymd(new Date()),
+    };
+
+    const state = {
+      ym: CONFIG.today.slice(0, 7),
+      records: [],
+      pending: null,
+      pendingRaw: '',
+      editing: null,
+      reqSeq: 0,
+    };
+
+    /* ============================================================
+     * 서버 호출 (Apps Script JSON API)
+     * ============================================================ */
+    /* ▼▼▼ Apps Script 배포 후 받은 /exec 주소를 여기에 붙여넣으세요 ▼▼▼ */
+    const API_URL = 'https://script.google.com/macros/s/AKfycbyb5MrNlnh4rtZhYs1Mm9IoETJL39U3SGOUvmzfMvbj7S6DHTCV3mcq5elwV959g7V5yg/exec';
+    /* ▲▲▲ 예: https://script.google.com/macros/s/AKfy.../exec ▲▲▲ */
+
+    const IS_LIVE = /^https:\/\/script\.google\.com\/.+\/exec/.test(API_URL);
+    const PIN_KEY = 'aigb_pin';
+    const store = {
+      get() { try { return localStorage.getItem(PIN_KEY) || ''; } catch (e) { return ''; } },
+      set(v) { try { localStorage.setItem(PIN_KEY, v); } catch (e) {} },
+      clear() { try { localStorage.removeItem(PIN_KEY); } catch (e) {} },
+    };
+    let PIN = store.get();
+
+    /** Apps Script API 호출 (args[0] = PIN) */
+    async function rawCall(fn, pin, ...args) {
+      if (!IS_LIVE) return MockServer[fn](pin, ...args);
+      let res;
+      try {
+        res = await fetch(API_URL, {
+          method: 'POST',
+          // text/plain 으로 보내야 CORS 사전 요청 없이 Apps Script가 받아요
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: fn, pin, args }),
+          redirect: 'follow',
+        });
+      } catch (e) {
+        throw new Error('서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.');
+      }
+      let json;
+      try { json = await res.json(); }
+      catch (e) { throw new Error('서버 응답을 읽지 못했어요. Apps Script 배포 설정(액세스: 모든 사용자)을 확인해 주세요.'); }
+      if (!json.ok) throw new Error(json.error || '요청에 실패했어요.');
+      return json.data;
+    }
+    const isAuthErr = err => /AUTH_/.test(err && err.message || '');
+    const cleanMsg = err => String(err && err.message || err || '').replace(/^.*?AUTH_[A-Z]+:\s*/, '');
+
+    /** 모든 데이터 호출: PIN을 첫 인자로 붙이고, 인증 실패면 잠금 화면으로 */
+    async function call(fn, ...args) {
+      try {
+        return await rawCall(fn, PIN, ...args);
+      } catch (err) {
+        if (isAuthErr(err)) { lockApp(cleanMsg(err)); err = new Error('PIN 확인이 필요해요.'); }
+        throw err;
+      }
+    }
+
+    /* ============================================================
+     * 유틸
+     * ============================================================ */
+    const $ = s => document.querySelector(s);
+    const won = n => Math.round(n).toLocaleString('ko-KR');
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const meta = cat => CAT_META[cat] || CAT_META['기타'];
+    function ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+    function parseDate(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+    function shiftYm(ym, delta) { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + delta, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }
+
+    let toastTimer;
+    function toast(msg, isErr) {
+      const t = $('#toast');
+      t.textContent = msg;
+      t.classList.toggle('err', !!isErr);
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+    function setBusy(btn, busy, label) {
+      btn.disabled = busy;
+      btn.innerHTML = busy ? '<span class="spinner"></span>' : label;
+    }
+
+    /* ============================================================
+     * 공용 폼 (미리보기 / 수정 시트)
+     * ============================================================ */
+    function renderForm(container, rec, onChange) {
+      container.innerHTML = `
+        <div class="field full">
+          <label>구분</label>
+          <div class="seg" data-k="type">
+            <button type="button" data-v="지출">지출</button>
+            <button type="button" data-v="수입">수입</button>
+          </div>
+        </div>
+        <div class="field"><label>날짜</label><input type="date" data-k="date"></div>
+        <div class="field"><label>금액</label><input type="text" inputmode="numeric" data-k="amount" class="num"></div>
+        <div class="field"><label>카테고리</label><select data-k="category"></select></div>
+        <div class="field"><label>결제수단</label><select data-k="payment"></select></div>
+        <div class="field full"><label>내용</label><input type="text" data-k="content" maxlength="100"></div>
+      `;
+      const q = k => container.querySelector(`[data-k="${k}"]`);
+      const seg = q('type');
+
+      const fillCats = (type, selected) => {
+        const cats = CONFIG.categories[type];
+        q('category').innerHTML = cats.map(c => `<option value="${esc(c)}">${meta(c).e} ${esc(c)}</option>`).join('');
+        q('category').value = cats.includes(selected) ? selected : cats[0];
+      };
+      const setType = (type, keepCat) => {
+        seg.dataset.value = type;
+        seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === type));
+        fillCats(type, keepCat);
+      };
+
+      q('payment').innerHTML = CONFIG.payments.map(p => `<option>${esc(p)}</option>`).join('');
+      setType(rec.type, rec.category);
+      q('date').value = rec.date;
+      q('amount').value = won(rec.amount);
+      q('payment').value = rec.payment;
+      q('content').value = rec.content;
+
+      seg.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        setType(b.dataset.v); onChange && onChange();
+      });
+      q('amount').addEventListener('input', e => {
+        const n = e.target.value.replace(/[^\d]/g, '');
+        e.target.value = n ? won(Number(n)) : '';
+        onChange && onChange();
+      });
+      container.querySelectorAll('input, select').forEach(el => el.addEventListener('change', () => onChange && onChange()));
+      container.querySelectorAll('input[type=text]').forEach(el => el.addEventListener('input', () => onChange && onChange()));
+    }
+
+    function readForm(container) {
+      const q = k => container.querySelector(`[data-k="${k}"]`);
+      return {
+        type: q('type').dataset.value,
+        date: q('date').value,
+        amount: Number(q('amount').value.replace(/[^\d]/g, '')) || 0,
+        category: q('category').value,
+        payment: q('payment').value,
+        content: q('content').value.trim(),
+      };
+    }
+
+    function validate(r) {
+      if (!r.date) return '날짜를 입력해 주세요.';
+      if (!r.amount) return '금액을 입력해 주세요.';
+      return '';
+    }
+
+    /* ============================================================
+     * 1) 입력 → Gemini 분석 → 미리보기 → 저장
+     * ============================================================ */
+    $('#askForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const text = $('#askInput').value.trim();
+      if (!text) { $('#askInput').focus(); return; }
+      const btn = $('#askBtn');
+      setBusy(btn, true);
+      try {
+        const rec = await call('analyzeText', text);
+        state.pending = rec;
+        state.pendingRaw = text;
+        renderForm($('#pvForm'), rec, updatePreviewHead);
+        updatePreviewHead();
+        $('#preview').classList.add('show');
+      } catch (err) {
+        toast(err.message || '분석에 실패했어요.', true);
+      } finally {
+        setBusy(btn, false, '기록');
+      }
+    });
+
+    $('#chips').addEventListener('click', e => {
+      const c = e.target.closest('.chip'); if (!c) return;
+      $('#askInput').value = c.textContent;
+      $('#askInput').focus();
+    });
+
+    function updatePreviewHead() {
+      const r = readForm($('#pvForm'));
+      const d = r.date ? parseDate(r.date) : null;
+      $('#pvEmoji').textContent = meta(r.category).e;
+      $('#pvTitle').textContent = r.content || r.category;
+      $('#pvSub').textContent = `${d ? `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEK[d.getDay()]})` : '-'} · ${r.category} · ${r.payment}`;
+      const amt = $('#pvAmt');
+      amt.textContent = `${r.type === '수입' ? '+' : '-'}${won(r.amount)}원`;
+      amt.style.color = r.type === '수입' ? 'var(--income)' : 'var(--expense)';
+    }
+
+    function closePreview() {
+      $('#preview').classList.remove('show');
+      state.pending = null;
+    }
+    $('#pvCancel').addEventListener('click', closePreview);
+
+    $('#pvSave').addEventListener('click', async () => {
+      const rec = readForm($('#pvForm'));
+      const msg = validate(rec); if (msg) return toast(msg, true);
+      const btn = $('#pvSave');
+      setBusy(btn, true);
+      try {
+        const saved = await call('saveRecord', rec, state.pendingRaw);
+        closePreview();
+        $('#askInput').value = '';
+        toast('저장했어요 ✓');
+        const ym = saved.date.slice(0, 7);
+        if (ym !== state.ym) state.ym = ym;
+        loadMonth();
+      } catch (err) {
+        toast(err.message || '저장에 실패했어요.', true);
+      } finally {
+        setBusy(btn, false, '저장');
+      }
+    });
+
+    /* ============================================================
+     * 2) 월 이동 + 요약 + 차트
+     * ============================================================ */
+    $('#prevM').addEventListener('click', () => { state.ym = shiftYm(state.ym, -1); loadMonth(); });
+    $('#nextM').addEventListener('click', () => { state.ym = shiftYm(state.ym, 1); loadMonth(); });
+    $('#todayBtn').addEventListener('click', () => { state.ym = CONFIG.today.slice(0, 7); loadMonth(); });
+
+    async function loadMonth() {
+      const seq = ++state.reqSeq;
+      const [y, m] = state.ym.split('-');
+      $('#monthLabel').textContent = `${y}년 ${Number(m)}월`;
+      $('#todayBtn').hidden = state.ym === CONFIG.today.slice(0, 7);
+      $('#list').innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
+      try {
+        const res = await call('getMonthData', state.ym);
+        if (seq !== state.reqSeq) return; // 빠르게 월 이동 시 이전 응답 무시
+        state.records = res.records || [];
+        render();
+      } catch (err) {
+        if (seq !== state.reqSeq) return;
+        $('#list').innerHTML = `<div class="empty"><div class="e">⚠️</div><p>${esc(err.message || '불러오지 못했어요.')}</p></div>`;
+      }
+    }
+
+    function render() {
+      const recs = state.records;
+      let exp = 0, inc = 0;
+      recs.forEach(r => r.type === '수입' ? inc += r.amount : exp += r.amount);
+      $('#sExp').innerHTML = `${won(exp)}<small>원</small>`;
+      $('#sInc').innerHTML = `${won(inc)}<small>원</small>`;
+      const bal = inc - exp;
+      $('#sBal').innerHTML = `${bal < 0 ? '-' : ''}${won(Math.abs(bal))}<small>원</small>`;
+      renderChart(recs.filter(r => r.type === '지출'), exp);
+      renderList(recs);
+    }
+
+    function renderChart(expRecs, total) {
+      const card = $('#chartCard');
+      if (!total) { card.style.display = 'none'; return; }
+      card.style.display = '';
+
+      const byCat = {};
+      expRecs.forEach(r => byCat[r.category] = (byCat[r.category] || 0) + r.amount);
+      let rows = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+      // 상위 5개 + 나머지 묶기
+      if (rows.length > 6) {
+        const rest = rows.slice(5).reduce((s, [, v]) => s + v, 0);
+        rows = rows.slice(0, 5).concat([['그 외', rest]]);
+      }
+
+      const R = 15.915; // 둘레 100
+      let offset = 0;
+      const gap = rows.length > 1 ? 0.8 : 0;
+      const circles = rows.map(([cat, v]) => {
+        const pct = v / total * 100;
+        const len = Math.max(pct - gap, 0.1);
+        const color = cat === '그 외' ? '#cbd5e1' : meta(cat).c;
+        const el = `<circle cx="21" cy="21" r="${R}" fill="none" stroke="${color}" stroke-width="5.5" stroke-linecap="round"
+                     stroke-dasharray="${len} ${100 - len}" stroke-dashoffset="${-offset}"></circle>`;
+        offset += pct;
+        return el;
+      }).join('');
+      $('#donutSvg').innerHTML = `<circle cx="21" cy="21" r="${R}" fill="none" stroke="var(--surface-2)" stroke-width="5.5"></circle>${circles}`;
+      $('#donutTotal').textContent = total >= 10000 ? `${(total / 10000).toFixed(total >= 1000000 ? 0 : 1)}만원` : `${won(total)}원`;
+      $('#chartSub').textContent = `${rows.length}개 카테고리`;
+
+      $('#legend').innerHTML = rows.map(([cat, v]) => {
+        const pct = v / total * 100;
+        const color = cat === '그 외' ? '#cbd5e1' : meta(cat).c;
+        return `
+          <div class="legend-row">
+            <span class="dot" style="background:${color}"></span>
+            <span class="name">${cat === '그 외' ? '' : meta(cat).e + ' '}${esc(cat)} · <span class="num">${won(v)}원</span></span>
+            <span class="pct num">${pct.toFixed(0)}%</span>
+            <span class="bar"><i style="width:${pct}%;background:${color}"></i></span>
+          </div>`;
+      }).join('');
+    }
+
+    /* ============================================================
+     * 3) 일별 리스트
+     * ============================================================ */
+    function renderList(recs) {
+      $('#listCount').textContent = recs.length ? `${recs.length}건` : '';
+      if (!recs.length) {
+        $('#list').innerHTML = `<div class="empty"><div class="e">🗒️</div><p>이 달의 기록이 없어요.<br>위 입력창에 자연어로 적어보세요.</p></div>`;
+        return;
+      }
+      const groups = {};
+      recs.forEach(r => (groups[r.date] = groups[r.date] || []).push(r));
+      const dates = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+
+      $('#list').innerHTML = dates.map(date => {
+        const d = parseDate(date);
+        const items = groups[date];
+        const sum = items.reduce((s, r) => s + (r.type === '수입' ? r.amount : -r.amount), 0);
+        const dow = d.getDay();
+        return `
+          <div class="day">
+            <div class="day-head">
+              <span class="d ${dow === 0 ? 'sun' : dow === 6 ? 'sat' : ''}">${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEK[dow]})</span>
+              <span class="sum num ${sum > 0 ? 'plus' : 'minus'}">${sum > 0 ? '+' : sum < 0 ? '-' : ''}${won(Math.abs(sum))}원</span>
+            </div>
+            ${items.map(r => {
+              const m = meta(r.category);
+              const isIn = r.type === '수입';
+              return `
+                <button class="item" data-id="${esc(r.id)}" style="--c:${m.c}">
+                  <span class="ic">${m.e}</span>
+                  <span class="mid">
+                    <div class="t">${esc(r.content || r.category)}</div>
+                    <div class="s"><b>${esc(r.category)}</b><span>·</span><span>${esc(r.payment)}</span></div>
+                  </span>
+                  <span class="amt num ${isIn ? 'in' : ''}">${isIn ? '+' : ''}${won(r.amount)}원</span>
+                </button>`;
+            }).join('')}
+          </div>`;
+      }).join('');
+    }
+
+    $('#list').addEventListener('click', e => {
+      const it = e.target.closest('.item'); if (!it) return;
+      const rec = state.records.find(r => r.id === it.dataset.id);
+      if (rec) openEditor(rec);
+    });
+
+    /* ============================================================
+     * 4) 수정 / 삭제 시트
+     * ============================================================ */
+    function openEditor(rec) {
+      state.editing = rec;
+      $('#edRaw').textContent = rec.raw ? `원문: “${rec.raw}”` : '';
+      renderForm($('#edForm'), rec);
+      $('#overlay').classList.add('show');
+      document.body.style.overflow = 'hidden';
+    }
+    function closeEditor() {
+      $('#overlay').classList.remove('show');
+      document.body.style.overflow = '';
+      state.editing = null;
+    }
+    $('#edCancel').addEventListener('click', closeEditor);
+    $('#overlay').addEventListener('click', e => { if (e.target.id === 'overlay') closeEditor(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.editing) closeEditor(); });
+
+    $('#edSave').addEventListener('click', async () => {
+      const rec = Object.assign({ id: state.editing.id }, readForm($('#edForm')));
+      const msg = validate(rec); if (msg) return toast(msg, true);
+      const btn = $('#edSave');
+      setBusy(btn, true);
+      try {
+        await call('updateRecord', rec);
+        closeEditor();
+        toast('수정했어요 ✓');
+        loadMonth();
+      } catch (err) {
+        toast(err.message || '수정에 실패했어요.', true);
+      } finally {
+        setBusy(btn, false, '수정 저장');
+      }
+    });
+
+    $('#edDelete').addEventListener('click', async () => {
+      if (!confirm('이 기록을 삭제할까요?')) return;
+      const btn = $('#edDelete');
+      setBusy(btn, true);
+      try {
+        await call('deleteRecord', state.editing.id);
+        closeEditor();
+        toast('삭제했어요');
+        loadMonth();
+      } catch (err) {
+        toast(err.message || '삭제에 실패했어요.', true);
+      } finally {
+        setBusy(btn, false, '삭제');
+      }
+    });
+
+    /* ============================================================
+     * 로컬 미리보기용 목업 (Apps Script 밖에서 열었을 때만 동작)
+     * ============================================================ */
+    const MockServer = (() => {
+      const today = new Date();
+      const day = n => { const d = new Date(today); d.setDate(d.getDate() - n); return ymd(d); };
+      let db = [
+        { id: 'm1', date: day(0), type: '지출', category: '식비', content: '점심 김치찌개', amount: 9000, payment: '카드', raw: '점심 김치찌개 9000원', createdAt: '2' },
+        { id: 'm2', date: day(0), type: '지출', category: '교통', content: '택시', amount: 12000, payment: '카드', raw: '택시 12000', createdAt: '1' },
+        { id: 'm3', date: day(1), type: '지출', category: '쇼핑', content: '겨울 장갑', amount: 35000, payment: '간편결제', raw: '', createdAt: '1' },
+        { id: 'm4', date: day(2), type: '수입', category: '용돈', content: '세뱃돈 미리', amount: 50000, payment: '현금', raw: '', createdAt: '1' },
+        { id: 'm5', date: day(2), type: '지출', category: '카페/간식', content: '아메리카노', amount: 4500, payment: '카드', raw: '', createdAt: '0' },
+      ];
+      const wait = v => new Promise(r => setTimeout(() => r(JSON.parse(JSON.stringify(v))), 350));
+      const MOCK_PIN = '0000'; // 로컬 미리보기용 PIN
+      const guard = fn => (pin, ...a) => pin === MOCK_PIN ? fn(...a) : Promise.reject(new Error('AUTH_FAIL: PIN이 맞지 않아요. (미리보기 PIN: 0000)'));
+      const api = {
+        getConfig: () => wait(CONFIG),
+        analyzeText: text => {
+          const n = Number((text.match(/[\d,]+/) || ['0'])[0].replace(/,/g, '')) || 0;
+          const isIn = /월급|급여|용돈|입금|들어/.test(text);
+          return wait({ date: /어제/.test(text) ? day(1) : day(0), type: isIn ? '수입' : '지출', category: isIn ? '급여' : /택시|버스|지하철/.test(text) ? '교통' : '식비', content: text.replace(/[\d,]+\s*원?|어제|오늘/g, '').trim(), amount: n, payment: isIn ? '계좌이체' : '카드' });
+        },
+        saveRecord: (r, raw) => { const rec = Object.assign({ id: 'm' + Date.now(), raw, createdAt: String(Date.now()) }, r); db.push(rec); return wait(rec); },
+        updateRecord: r => { db = db.map(x => x.id === r.id ? Object.assign({}, x, r) : x); return wait(r); },
+        deleteRecord: id => { db = db.filter(x => x.id !== id); return wait(true); },
+        getMonthData: ym => wait({ ym, records: db.filter(r => r.date.startsWith(ym)).sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt)) }),
+      };
+      const out = { verifyPin: pin => pin === MOCK_PIN ? wait(true) : Promise.reject(new Error('AUTH_FAIL: PIN이 맞지 않아요. (미리보기 PIN: 0000)')) };
+      Object.keys(api).forEach(k => out[k] = guard(api[k]));
+      return out;
+    })();
+
+    /* ============================================================
+     * PIN 잠금 화면
+     * ============================================================ */
+    const MAX_PIN_LEN = 8, MIN_PIN_LEN = 4;
+    let entry = '', verifying = false, unlocked = false;
+
+    function drawDots() {
+      const n = Math.max(MIN_PIN_LEN, entry.length);
+      $('#dots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < entry.length ? 'on' : ''}"></i>`).join('');
+    }
+    function lockApp(msg) {
+      unlocked = false;
+      PIN = ''; store.clear(); entry = '';
+      closeEditor && $('#overlay').classList.contains('show') && closeEditor();
+      const m = $('#lockMsg');
+      m.textContent = msg || 'AI 가계부를 열려면 PIN이 필요해요';
+      m.classList.toggle('err', !!msg);
+      drawDots();
+      $('#lock').classList.add('show');
+    }
+    async function submitPin() {
+      if (verifying) return;
+      if (entry.length < MIN_PIN_LEN) { shake(`PIN은 ${MIN_PIN_LEN}자리 이상이에요`); return; }
+      verifying = true;
+      $('#lockMsg').classList.remove('err');
+      $('#lockMsg').textContent = '확인 중…';
+      try {
+        await rawCall('verifyPin', entry);
+        PIN = entry; store.set(PIN); entry = '';
+        $('#lock').classList.remove('show');
+        startApp();
+      } catch (err) {
+        entry = '';
+        shake(cleanMsg(err) || 'PIN이 맞지 않아요');
+      } finally {
+        verifying = false;
+        drawDots();
+      }
+    }
+    function shake(msg) {
+      const m = $('#lockMsg'); m.textContent = msg; m.classList.add('err');
+      const d = $('#dots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
+      if (navigator.vibrate) navigator.vibrate(120);
+    }
+    function pressKey(k) {
+      if (verifying) return;
+      if (k === 'del') entry = entry.slice(0, -1);
+      else if (k === 'ok') return submitPin();
+      else if (/^\d$/.test(k) && entry.length < MAX_PIN_LEN) entry += k;
+      drawDots();
+    }
+    $('#keypad').addEventListener('click', e => { const b = e.target.closest('.key'); if (b) pressKey(b.dataset.k); });
+    document.addEventListener('keydown', e => {
+      if (!$('#lock').classList.contains('show')) return;
+      if (/^\d$/.test(e.key)) pressKey(e.key);
+      else if (e.key === 'Backspace') pressKey('del');
+      else if (e.key === 'Enter') pressKey('ok');
+    });
+    $('#lockBtn').addEventListener('click', () => lockApp());
+
+    /* ============================================================
+     * 초기화
+     * ============================================================ */
+    async function startApp() {
+      try {
+        const cfg = await call('getConfig');
+        if (cfg) {
+          CONFIG = Object.assign(CONFIG, cfg);
+          state.ym = CONFIG.today.slice(0, 7);
+        }
+      } catch (e) {
+        if ($('#lock').classList.contains('show')) return; // PIN 실패 → 잠금 화면 유지
+      }
+      unlocked = true;
+      loadMonth();
+    }
+
+    (function init() {
+      drawDots();
+      if (!IS_LIVE) setTimeout(() => toast('미리보기 모드예요 · API_URL을 설정하면 실제 시트와 연결돼요'), 300);
+      if (PIN) startApp();   // 저장된 PIN이 있으면 바로 열기
+      else lockApp();
+    })();
+  </script>
+</body>
+</html>
